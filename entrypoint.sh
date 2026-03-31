@@ -5,8 +5,25 @@ set -euo pipefail
 : "${JITTER_SECONDS:=300}"
 : "${RUN_ONCE:=false}"
 
+# Ensure user data dir exists and clear stale Chromium profile locks
+PROFILE_DIR="${USER_DATA_DIR:-/data/profile}"
+mkdir -p "$PROFILE_DIR"
+echo "[entrypoint] Using profile dir: $PROFILE_DIR"
+if compgen -G "$PROFILE_DIR/Singleton*" > /dev/null; then
+  echo "[entrypoint] Removing stale Chromium lock files in profile dir"
+  rm -f "$PROFILE_DIR"/Singleton* || true
+fi
+if [ -f "$PROFILE_DIR/LOCK" ]; then
+  rm -f "$PROFILE_DIR/LOCK" || true
+fi
+
 run_once() {
-  python -m src.checker || true
+  if [ "${HEADLESS:-true}" = "false" ]; then
+    echo "[entrypoint] HEADLESS=false; running under Xvfb"
+    xvfb-run -a python -m src.checker || true
+  else
+    python -m src.checker || true
+  fi
 }
 
 if [ "${RUN_ONCE}" = "true" ]; then
@@ -32,4 +49,3 @@ while true; do
   echo "[entrypoint] Sleeping for ${sleep_for}s"
   sleep "$sleep_for"
 done
-

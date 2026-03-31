@@ -10,6 +10,28 @@ Important Notes
 - If the site introduces CAPTCHA/MFA, you’ll need to sign in manually once using a non-headless run to seed a persistent profile (mount the profile dir as a Docker volume). This project supports that via a `RUN_HEADFUL=true` env.
 - Localization: Set `AIS_LOCALE_PATH` (e.g., `en-kz` for Kazakhstan English). The checker uses robust, text-first selectors but sites can change; you might need to tweak selectors.
 
+Debugging / Running With UI
+- In Docker you won’t “see” a UI unless you add VNC/noVNC. The image uses Xvfb when `HEADLESS=false`, which creates a virtual display (not visible).
+- Easiest way to debug interactively: run locally on your host with a visible browser and Playwright Inspector, then switch back to Docker.
+
+Local (host) debug steps (recommended):
+1) Create venv and install deps:
+   python3 -m venv .venv && . .venv/bin/activate
+   pip install -r requirements.txt
+   playwright install chromium
+2) Set env and run headful with Inspector:
+   export AIS_EMAIL=... AIS_PASSWORD=... AIS_LOCALE_PATH=en-kz
+   export HEADLESS=false PWDEBUG=1 SLOW_MO_MS=200 DEVTOOLS=true ENABLE_TRACE=true DEBUG_PAUSE=false
+   python -m src.checker
+   - A browser window opens; Inspector lets you step, hover, and see selectors.
+3) After you confirm the flow works, run in Docker headless for scheduling.
+
+Docker trace-only debugging (no visible UI):
+- Set `ENABLE_TRACE=true` in `.env` and run once. A trace is saved under `./screenshots/*-trace.zip`.
+- View it on your host:
+   - If you have Node Playwright: `npx playwright show-trace screenshots/<trace.zip>`
+   - Or from the image: `docker run --rm -v $(pwd)/screenshots:/screenshots usvisa-checker playwright show-trace /screenshots/<trace.zip>`
+
 Environment Variables (.env)
 - AIS_LOCALE_PATH: Locale path, e.g., `en-kz` (default: `en-kz`).
 - AIS_EMAIL: Your AIS account email.
@@ -73,3 +95,22 @@ Troubleshooting
 - Make sure your locale path is correct (e.g., `en-kz`, `ru-kz`).
 - Confirm your Telegram bot can message your chat: send a message to the bot or add it to a group and use that chat ID.
 
+macOS Scheduling (launchd)
+- Use `scripts/run_check.sh` to run locally; it activates your venv, loads `.env`, applies optional jitter, and prevents sleep while running.
+- Create logs directory: `mkdir -p logs`
+- Copy and edit the template: `cp launchd/com.usvisa.checker.plist.example ~/Library/LaunchAgents/com.usvisa.checker.plist`
+  - Replace `/Users/your-username/path/to/usvisareschedule` with your actual repo path.
+  - If you want headless for reliability, set `HEADLESS=true` in `.env`. For manual debugging, run the script directly with `HEADLESS=false PWDEBUG=1` instead of scheduling it.
+- Load and start:
+  - `launchctl load -w ~/Library/LaunchAgents/com.usvisa.checker.plist`
+  - Or on newer macOS: `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.usvisa.checker.plist`
+- Check status:
+  - `launchctl list | grep com.usvisa.checker`
+  - `tail -f logs/usvisa-checker.out.log logs/usvisa-checker.err.log`
+- Unload:
+  - `launchctl unload -w ~/Library/LaunchAgents/com.usvisa.checker.plist`
+
+Notes
+- Lid closed / sleep: macOS won’t run your LaunchAgent while the Mac is asleep. The script uses `caffeinate -s` to keep the system awake during the job, but it does not wake a sleeping Mac. With lid closed, the Mac typically sleeps; to keep it awake you need external power + external display (clamshell) or a persistent `caffeinate` session you start yourself.
+- Screen locked: The job still runs when the screen is locked. Headful Chromium will render offscreen; you won’t see the window, which is fine for automation. For maximum reliability in scheduled runs, consider `HEADLESS=true` and reserve `HEADLESS=false + PWDEBUG=1` for manual debugging.
+- Missed runs / backlog: launchd does not “backfill” missed intervals. If the Mac was asleep for 5 hours, it will run once after wake at the next opportunity; it will not run 10 times to catch up.

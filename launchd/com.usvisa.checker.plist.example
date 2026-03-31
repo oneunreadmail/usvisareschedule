@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.usvisa.checker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+      <string>/bin/bash</string>
+      <string>-lc</string>
+      <!-- UPDATE the path below to your repo -->
+      <string>/Users/ohmmeter/projects/usvisareschedule/scripts/run_check.sh</string>
+    </array>
+
+    <!-- Set your project directory so relative paths work -->
+    <key>WorkingDirectory</key>
+    <string>/Users/ohmmeter/projects/usvisareschedule</string>
+
+    <!-- Run every 1800 seconds (30 minutes) -->
+    <key>StartInterval</key>
+    <integer>1800</integer>
+
+    <!-- Also run once at load (login) -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Do not respawn endlessly; we only want interval runs -->
+    <key>KeepAlive</key>
+    <false/>
+
+    <!-- Where to write logs -->
+    <key>StandardOutPath</key>
+    <string>/Users/ohmmeter/projects/usvisareschedule/logs/usvisa-checker.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/ohmmeter/projects/usvisareschedule/logs/usvisa-checker.err.log</string>
+  </dict>
+</plist>
+
